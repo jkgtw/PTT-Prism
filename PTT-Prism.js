@@ -5,6 +5,7 @@
 // @description  PTT 網頁增強工具箱：推文樓層、媒體預覽、IP 國旗；支援 IPinfo Lite Token、IP 查詢連結及失敗重試。
 // @homepageURL  https://github.com/jkgtw/PTT-Prism
 // @supportURL   https://github.com/jkgtw/PTT-Prism/issues
+// @icon         https://raw.githubusercontent.com/jkgtw/PTT-Prism/refs/heads/main/ptt-prism-icon192.png
 // @updateURL    https://raw.githubusercontent.com/jkgtw/PTT-Prism/main/PTT-Prism.js
 // @downloadURL  https://raw.githubusercontent.com/jkgtw/PTT-Prism/main/PTT-Prism.js
 // @author       jkgtw（整合維護）、Lalong（原作）、eight04（PTT Imgur Fix）
