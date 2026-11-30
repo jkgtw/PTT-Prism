@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         PTT Prism｜PTT 網頁閱讀增強工具箱
 // @namespace    urn:ptt-prism:userscript
-// @version      0.9.2
+// @version      0.9.3
 // @description  PTT 網頁增強工具箱：推文樓層、媒體預覽、IP 國旗；支援 IPinfo Lite Token、IP 查詢連結及失敗重試。
 // @homepageURL  https://github.com/jkgtw/PTT-Prism
 // @supportURL   https://github.com/jkgtw/PTT-Prism/issues
@@ -587,30 +587,41 @@
          return nearest;
        }
 
+       let rankedIPs = [];
+       let nextRank = 0;
+       let rankingDirty = true;
+       function invalidateRanking() {
+         rankingDirty = true;
+       }
+       window.addEventListener('scroll', invalidateRanking, { passive: true, capture: true });
+       window.addEventListener('resize', invalidateRanking);
+       main.addEventListener('load', invalidateRanking, true);
+       if (typeof ResizeObserver === 'function') {
+         new ResizeObserver(invalidateRanking).observe(main);
+       }
+
        function pickNextIP() {
-         // 手動重試優先於尚未查詢的 IP，但仍受請求間隔與服務端限制。
          for (const ip of manualQueue) {
            manualQueue.delete(ip);
            if (queued.delete(ip)) return ip;
          }
-         let selected = null;
-         let bestDistance = Infinity;
-         for (const ip of queued) {
-           const distance = distanceToViewport(ip);
-           if (distance < bestDistance) {
-             bestDistance = distance;
-             selected = ip;
-             if (bestDistance === 0) break;
+         if (rankingDirty) {
+           const entries = [];
+           for (const ip of queued) {
+             const distance = distanceToViewport(ip);
+             if (distance === Infinity) queued.delete(ip);
+             else entries.push({ ip, distance });
            }
+           rankedIPs = entries.sort((a, b) => a.distance - b.distance);
+           nextRank = 0;
+           rankingDirty = false;
          }
-         // 已失去對應節點的查詢不再消耗 API 額度。
-         if (bestDistance === Infinity) {
-           queued.clear();
-           manualQueue.clear();
-           return null;
+         while (nextRank < rankedIPs.length) {
+           const { ip } = rankedIPs[nextRank++];
+           if (!queued.delete(ip)) continue;
+           if (Array.from(badgesByIP.get(ip) || []).some(badge => badge.isConnected)) return ip;
          }
-         queued.delete(selected);
-         return selected;
+         return null;
        }
 
        function schedulePump(delayMs = 0) {
@@ -632,6 +643,7 @@
          if (entry) { renderResult(ip, entry); return; }
          if (activeIPs.has(ip)) return;
          if (manual) manualQueue.add(ip);
+         if (!queued.has(ip)) invalidateRanking();
          queued.add(ip);
          schedulePump();
        }
@@ -799,6 +811,7 @@
            else anchor.after(badge);
            if (!badgesByIP.has(found.ip)) badgesByIP.set(found.ip, new Set());
            badgesByIP.get(found.ip).add(badge);
+           invalidateRanking();
            if (cache.has(found.ip)) renderBadge(badge, found.ip, cache.get(found.ip));
            else if (CONFIG.ipFlagPrefetchAll || !visibleObserver) enqueue(found.ip);
            else visibleObserver.observe(badge);
